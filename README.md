@@ -46,6 +46,8 @@ This repo was forked from [gobbledegook/creevey](https://github.com/gobbledegook
    each photo's capture date below thumbnails in the gallery.
 2. Make `Subfolders` enabled by default.
 3. Add a Makefile for building and running the application locally.
+4. Add a `Filter File Paths` search field to the menu bar. File paths that do
+   not contain the search string are excluded from results.
 
 The `njaczko` branch contains those changes. Aside from this README change, the
 `master` branch on this fork is intended to stay in sync with the `master`

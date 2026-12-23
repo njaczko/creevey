@@ -877,7 +877,8 @@ NSComparator ComparatorForSortOrder(short sortOrder) {
 		self.wantsSubfolders = YES;
 		self.subfoldersButton.state = NSControlStateValueOn;
 	}
-	[NSThread detachNewThreadSelector:@selector(loadImages:) toTarget:self withObject:nil];
+	NSString *currentPath = [dirBrowserDelegate path];
+	[NSThread detachNewThreadSelector:@selector(loadImages:) toTarget:self withObject:currentPath];
 }
 
 - (IBAction)setRecurseSubfolders:(id)sender {
