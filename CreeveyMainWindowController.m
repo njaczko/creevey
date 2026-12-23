@@ -162,6 +162,7 @@ typedef struct {
 @property (nonatomic, readonly) NSSplitView *splitView;
 @property BOOL wantsSubfolders;
 @property (nonatomic, strong) NSString *recurseRoot;
+@property (nonatomic, strong) NSMutableSet<NSNumber *> *selectedPhotoYears;
 @end
 
 @implementation CreeveyMainWindowController
@@ -205,6 +206,7 @@ typedef struct {
 		thumbnailDateLabels = [[NSMutableDictionary alloc] init];
 		loadImageLock = [[NSLock alloc] init];
 		filesBeingOpened = [[NSMutableSet alloc] init];
+		_selectedPhotoYears = [NSMutableSet set];
 		sortOrder = 1; // by name
 		imageCacheQueueLock = [[NSConditionLock alloc] initWithCondition:0];
 		imageCacheQueue = [[NSMutableArray alloc] init];
@@ -239,6 +241,7 @@ typedef struct {
 	self.window.restorationClass = [CreeveyController class];
 	
 	dirBrowserDelegate = dirBrowser.delegate;
+	[self installPhotoYearFilterMenu];
 	dirBrowserDelegate.revealedDirectories = appDelegate.revealedDirectories;
 	self.wantsSubfolders = (_subfoldersButton.state == NSControlStateValueOn);
 
@@ -692,6 +695,8 @@ NSComparator ComparatorForSortOrder(short sortOrder) {
 						continue;
 					if ([appDelegate shouldShowFile:url]) {
 						NSString *aPath = url.path;
+						if (self.selectedPhotoYears.count && ![self path:aPath containsSelectedYear:self.selectedPhotoYears])
+							continue;
 						[filenames addObject:aPath];
 						if (startSlideshowWhenReady && [filesBeingOpened containsObject:aPath])
 							[filesForSlideshow addObject:aPath];
@@ -837,6 +842,45 @@ NSComparator ComparatorForSortOrder(short sortOrder) {
 	[self.window setTitleWithRepresentedFilename:currentPath];
 	[NSThread detachNewThreadSelector:@selector(loadImages:)
 							 toTarget:self withObject:currentPath];
+}
+
+
+- (void)installPhotoYearFilterMenu {
+	NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Years"];
+	NSInteger currentYear = [NSCalendar.currentCalendar component:NSCalendarUnitYear fromDate:NSDate.date];
+	for (NSInteger year = currentYear; year >= 2005; year--) {
+		NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:[NSString stringWithFormat:@"%ld", (long)year] action:@selector(togglePhotoYear:) keyEquivalent:@""];
+		item.representedObject = @(year);
+		[menu addItem:item];
+	}
+	NSMenuItem *filterItem = [NSApp.mainMenu itemWithTitle:@"Filter"];
+	if (!filterItem) {
+		filterItem = [[NSMenuItem alloc] initWithTitle:@"Filter" action:nil keyEquivalent:@""];
+		NSMenuItem *helpItem = [NSApp.mainMenu itemWithTitle:@"Help"];
+		NSUInteger index = helpItem ? [NSApp.mainMenu indexOfItem:helpItem] : NSApp.mainMenu.numberOfItems;
+		[NSApp.mainMenu insertItem:filterItem atIndex:index];
+	}
+	filterItem.submenu = menu;
+}
+
+- (BOOL)path:(NSString *)path containsSelectedYear:(NSSet<NSNumber *> *)years {
+	for (NSNumber *year in years)
+		if ([path containsString:year.stringValue]) return YES;
+	return NO;
+}
+
+- (IBAction)togglePhotoYear:(id)sender {
+	NSMenuItem *item = sender;
+	if (self != NSApp.keyWindow.windowController) return;
+	NSNumber *year = item.representedObject;
+	if ([self.selectedPhotoYears containsObject:year]) {
+		[self.selectedPhotoYears removeObject:year];
+		item.state = NSControlStateValueOff;
+	} else {
+		[self.selectedPhotoYears addObject:year];
+		item.state = NSControlStateValueOn;
+	}
+	[NSThread detachNewThreadSelector:@selector(loadImages:) toTarget:self withObject:nil];
 }
 
 - (IBAction)setRecurseSubfolders:(id)sender {

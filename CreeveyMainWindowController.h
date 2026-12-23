@@ -18,6 +18,7 @@
 @property (weak) IBOutlet NSButton *subfoldersButton;
 
 - (IBAction)setRecurseSubfolders:(id)sender;
+- (IBAction)togglePhotoYear:(id)sender;
 
 // accessors
 @property (nonatomic, readonly) NSString *path;

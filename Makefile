@@ -15,6 +15,9 @@ build:
 run: build
 	open "$(APP)"
 
+open:
+	open "$(APP)"
+
 clean:
 	DEVELOPER_DIR="$(DEVELOPER_DIR)" xcodebuild -project "$(PROJECT)" -scheme "$(SCHEME)" \
 		-derivedDataPath "$(DERIVED_DATA)" clean
