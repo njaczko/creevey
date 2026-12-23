@@ -162,7 +162,7 @@ typedef struct {
 @property (nonatomic, readonly) NSSplitView *splitView;
 @property BOOL wantsSubfolders;
 @property (nonatomic, strong) NSString *recurseRoot;
-@property (nonatomic, strong) NSMutableSet<NSNumber *> *selectedPhotoYears;
+@property (nonatomic, copy) NSString *pathFilterString;
 @end
 
 @implementation CreeveyMainWindowController
@@ -206,7 +206,7 @@ typedef struct {
 		thumbnailDateLabels = [[NSMutableDictionary alloc] init];
 		loadImageLock = [[NSLock alloc] init];
 		filesBeingOpened = [[NSMutableSet alloc] init];
-		_selectedPhotoYears = [NSMutableSet set];
+		_pathFilterString = @"";
 		sortOrder = 1; // by name
 		imageCacheQueueLock = [[NSConditionLock alloc] initWithCondition:0];
 		imageCacheQueue = [[NSMutableArray alloc] init];
@@ -695,7 +695,7 @@ NSComparator ComparatorForSortOrder(short sortOrder) {
 						continue;
 					if ([appDelegate shouldShowFile:url]) {
 						NSString *aPath = url.path;
-						if (self.selectedPhotoYears.count && ![self path:aPath containsSelectedYear:self.selectedPhotoYears])
+						if (self.pathFilterString.length && [aPath rangeOfString:self.pathFilterString options:NSCaseInsensitiveSearch].location == NSNotFound)
 							continue;
 						[filenames addObject:aPath];
 						if (startSlideshowWhenReady && [filesBeingOpened containsObject:aPath])
@@ -846,16 +846,21 @@ NSComparator ComparatorForSortOrder(short sortOrder) {
 
 
 - (void)installPhotoYearFilterMenu {
-	NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Years"];
-	NSInteger currentYear = [NSCalendar.currentCalendar component:NSCalendarUnitYear fromDate:NSDate.date];
-	for (NSInteger year = currentYear; year >= 2005; year--) {
-		NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:[NSString stringWithFormat:@"%ld", (long)year] action:@selector(togglePhotoYear:) keyEquivalent:@""];
-		item.representedObject = @(year);
-		[menu addItem:item];
-	}
-	NSMenuItem *filterItem = [NSApp.mainMenu itemWithTitle:@"Filter"];
+	NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Filter File Paths"];
+	NSMenuItem *entryItem = [[NSMenuItem alloc] initWithTitle:@"" action:nil keyEquivalent:@""];
+	NSView *container = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 240, 30)];
+	NSSearchField *field = [[NSSearchField alloc] initWithFrame:NSMakeRect(8, 3, 224, 24)];
+	field.placeholderString = NSLocalizedString(@"Filter paths", @"");
+	field.stringValue = self.pathFilterString;
+	field.target = self;
+	field.action = @selector(updatePathFilter:);
+	field.sendsSearchStringImmediately = YES;
+	[container addSubview:field];
+	entryItem.view = container;
+	[menu addItem:entryItem];
+	NSMenuItem *filterItem = [NSApp.mainMenu itemWithTitle:@"Filter File Paths"];
 	if (!filterItem) {
-		filterItem = [[NSMenuItem alloc] initWithTitle:@"Filter" action:nil keyEquivalent:@""];
+		filterItem = [[NSMenuItem alloc] initWithTitle:@"Filter File Paths" action:nil keyEquivalent:@""];
 		NSMenuItem *helpItem = [NSApp.mainMenu itemWithTitle:@"Help"];
 		NSUInteger index = helpItem ? [NSApp.mainMenu indexOfItem:helpItem] : NSApp.mainMenu.numberOfItems;
 		[NSApp.mainMenu insertItem:filterItem atIndex:index];
@@ -863,22 +868,14 @@ NSComparator ComparatorForSortOrder(short sortOrder) {
 	filterItem.submenu = menu;
 }
 
-- (BOOL)path:(NSString *)path containsSelectedYear:(NSSet<NSNumber *> *)years {
-	for (NSNumber *year in years)
-		if ([path containsString:year.stringValue]) return YES;
-	return NO;
-}
-
-- (IBAction)togglePhotoYear:(id)sender {
-	NSMenuItem *item = sender;
-	if (self != NSApp.keyWindow.windowController) return;
-	NSNumber *year = item.representedObject;
-	if ([self.selectedPhotoYears containsObject:year]) {
-		[self.selectedPhotoYears removeObject:year];
-		item.state = NSControlStateValueOff;
-	} else {
-		[self.selectedPhotoYears addObject:year];
-		item.state = NSControlStateValueOn;
+- (IBAction)updatePathFilter:(NSSearchField *)sender {
+	self.pathFilterString = sender.stringValue;
+	BOOL wasSearchingSubfolders = self.wantsSubfolders;
+	if (wasSearchingSubfolders) {
+		self.wantsSubfolders = NO;
+		self.subfoldersButton.state = NSControlStateValueOff;
+		self.wantsSubfolders = YES;
+		self.subfoldersButton.state = NSControlStateValueOn;
 	}
 	[NSThread detachNewThreadSelector:@selector(loadImages:) toTarget:self withObject:nil];
 }
