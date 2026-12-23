@@ -18,6 +18,10 @@ run: build
 open:
 	open "$(APP)"
 
+install:
+	rm -rf '/Applications/Phoenix Slides.app'
+	mv "$(APP)" /Applications
+
 clean:
 	DEVELOPER_DIR="$(DEVELOPER_DIR)" xcodebuild -project "$(PROJECT)" -scheme "$(SCHEME)" \
 		-derivedDataPath "$(DERIVED_DATA)" clean
